@@ -1,35 +1,49 @@
-<script>
-// 本 vue には template を書きません。
-import { Bar, mixins } from 'vue-chartjs';
-const { reactiveProp } = mixins;
+<template>
+  <div class="chart-container">
+    <canvas ref="canvas" />
+  </div>
+</template>
 
-export default {
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
+import {
+  BarController, BarElement, CategoryScale, Chart, Legend,
+  LinearScale, LineController, LineElement, PointElement, Tooltip,
+  type ChartData, type ChartOptions,
+} from 'chart.js';
 
-  name: 'RealizedChart',
+Chart.register(BarController, BarElement, CategoryScale, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
-  extends: Bar,
+defineOptions({ name: 'RealizedChart' });
 
-  mixins: [reactiveProp],
+// 棒グラフに折れ線のデータセット (type: 'line') を重ねられます。
+const props = defineProps<{
+  chartData: ChartData<'bar' | 'line', number[], string>;
+}>();
 
-  // NOTE: renderChart で使っている chartData は mixin に渡される prop です。
-  //       そのためここの props に記述する必要がありません。
-  props: {
-    options: {
-      type: Object,
-      required: true,
-    },
+const OPTIONS: ChartOptions<'bar' | 'line'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  scales: {
+    x: { stacked: true },
+    y: { stacked: true, beginAtZero: true },
   },
+};
 
-  mounted () {
+const canvas = ref<HTMLCanvasElement | null>(null);
+let chart: Chart<'bar' | 'line', number[], string> | null = null;
+const plainData = () => structuredClone(toRaw(props.chartData));
 
-    if (this.chartData == {}) {
-      return;
-    }
+onMounted(() => {
+  chart = new Chart<'bar' | 'line', number[], string>(canvas.value!, { type: 'bar', data: plainData(), options: OPTIONS });
+});
 
-    // this.chartData is created in the mixin.
-    // If you want to pass options please create a local options object
-    this.renderChart(this.chartData, this.options);
-  },
+watch(() => props.chartData, () => {
+  chart!.data = plainData();
+  chart!.update();
+});
 
-}
+onBeforeUnmount(() => {
+  chart?.destroy();
+});
 </script>
